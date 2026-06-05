@@ -64,20 +64,92 @@ struct AmbeoVolumeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        MenuBarExtra {
-            MenuContent(controller: AppServices.shared.controller,
-                        keyTap: AppServices.shared.keyTap,
-                        audioMonitor: AppServices.shared.audioMonitor)
-        } label: {
-            Image(systemName: "hifispeaker.fill")
-        }
-        .menuBarExtraStyle(.window)
+        // The menu-bar item and its popover/menu are managed in AppDelegate via
+        // a plain NSStatusItem (so we can tell left- from right-click). This
+        // empty Settings scene just satisfies the App's scene requirement.
+        // (SwiftUI.Settings is qualified to avoid clashing with our own
+        // Settings type.)
+        SwiftUI.Settings { EmptyView() }
     }
 }
 
+/// Manages the menu-bar status item: left-click opens the controls popover,
+/// right-click (or control-click) shows a context menu with Quit.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var statusItem: NSStatusItem?
+    private let popover = NSPopover()
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         AppServices.shared.start()
+        setupStatusItem()
+        setupPopover()
+    }
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            let image = NSImage(systemSymbolName: "hifispeaker.fill", accessibilityDescription: "Ambeo Volume")
+            image?.isTemplate = true
+            button.image = image
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        statusItem = item
+    }
+
+    private func setupPopover() {
+        popover.behavior = .transient
+        popover.animates = true
+        let content = MenuContent(controller: AppServices.shared.controller,
+                                  keyTap: AppServices.shared.keyTap,
+                                  audioMonitor: AppServices.shared.audioMonitor)
+        let hosting = NSHostingController(rootView: content)
+        hosting.sizingOptions = .preferredContentSize
+        popover.contentViewController = hosting
+    }
+
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        let isRightClick = event?.type == .rightMouseUp
+            || event?.modifierFlags.contains(.control) == true
+
+        if isRightClick {
+            showContextMenu(from: sender)
+        } else {
+            togglePopover(from: sender)
+        }
+    }
+
+    private func togglePopover(from sender: NSStatusBarButton) {
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            NSApp.activate(ignoringOtherApps: true)
+            popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+        }
+    }
+
+    private func showContextMenu(from sender: NSStatusBarButton) {
+        if popover.isShown { popover.performClose(nil) }
+
+        let menu = NSMenu()
+        let quit = NSMenuItem(title: "Quit Ambeo Volume",
+                              action: #selector(quit),
+                              keyEquivalent: "q")
+        quit.target = self
+        menu.addItem(quit)
+
+        // Pop the menu up just below the status item without permanently
+        // assigning statusItem.menu (which would hijack left-clicks too).
+        let origin = NSPoint(x: 0, y: sender.bounds.height + 4)
+        menu.popUp(positioning: nil, at: origin, in: sender)
+    }
+
+    @objc private func quit() {
+        NSApplication.shared.terminate(nil)
     }
 }
