@@ -9,6 +9,9 @@ final class HUDController {
     private let model = HUDModel()
     private let panel: NSPanel
     private var dismissTask: Task<Void, Never>?
+    /// Bumped on every show(); lets an in-flight fade-out detect that a newer
+    /// show happened and abort, so pressing a key mid-fade keeps the HUD up.
+    private var generation = 0
 
     /// Supplies the current output device name shown on the HUD.
     var nameProvider: (() -> String)?
@@ -43,7 +46,17 @@ final class HUDController {
         model.muted = muted
         if let name = nameProvider?() { model.name = name }
 
+        generation &+= 1
+        let gen = generation
+
         positionPanel()
+        // Cancel any in-flight fade-out animation and snap fully opaque. Driving
+        // alphaValue through the animator with zero duration removes the running
+        // animation; a plain assignment alone can be overwritten by it.
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0
+            panel.animator().alphaValue = 1
+        }
         panel.alphaValue = 1
         panel.orderFrontRegardless()
 
@@ -52,7 +65,7 @@ final class HUDController {
             guard let self else { return }
             try? await Task.sleep(for: self.displayDuration)
             guard !Task.isCancelled else { return }
-            self.fadeOut()
+            self.fadeOut(generation: gen)
         }
     }
 
@@ -76,13 +89,19 @@ final class HUDController {
         return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
     }
 
-    private func fadeOut() {
+    private func fadeOut(generation gen: Int) {
+        // A newer show() may have arrived between the dismiss timer firing and
+        // here; if so, leave the HUD visible.
+        guard gen == generation else { return }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.35
             panel.animator().alphaValue = 0
-        } completionHandler: { [weak panel] in
+        } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
-                panel?.orderOut(nil)
+                guard let self else { return }
+                // Only hide if no show() happened during the fade.
+                guard gen == self.generation else { return }
+                self.panel.orderOut(nil)
             }
         }
     }
