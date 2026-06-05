@@ -17,6 +17,11 @@ struct AmbeoClient {
     private let session: URLSession
     private let host: String
 
+    /// Transient failures (timeouts, dropped connections, the occasional
+    /// malformed body) are retried a few times with a short linear backoff.
+    private let maxAttempts = 3
+    private let baseRetryDelay: Duration = .milliseconds(200)
+
     /// `host` is captured at construction; the controller recreates the client
     /// when the user changes it in settings.
     init(host: String) {
@@ -77,12 +82,14 @@ struct AmbeoClient {
             URLQueryItem(name: "roles", value: "value"),
         ]
         guard let url = comps?.url else { throw ClientError.badURL }
-        let (data, response) = try await session.data(from: url)
-        try Self.checkOK(response)
-        do {
-            return try JSONDecoder().decode([TypedValue].self, from: data)
-        } catch {
-            throw ClientError.decode
+        return try await withRetry {
+            let (data, response) = try await self.session.data(from: url)
+            try Self.checkOK(response)
+            do {
+                return try JSONDecoder().decode([TypedValue].self, from: data)
+            } catch {
+                throw ClientError.decode
+            }
         }
     }
 
@@ -100,17 +107,46 @@ struct AmbeoClient {
         else { throw ClientError.badURL }
         let urlString = "\(base.absoluteString)/api/setData?path=\(encPath)&roles=value&value=\(encValue)"
         guard let url = URL(string: urlString) else { throw ClientError.badURL }
-        let (data, response) = try await session.data(from: url)
-        try Self.checkOK(response)
-        // Success body is literally `true`.
-        let body = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return body == "true"
+        return try await withRetry {
+            let (data, response) = try await self.session.data(from: url)
+            try Self.checkOK(response)
+            // Success body is literally `true`.
+            let body = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return body == "true"
+        }
     }
 
     private static func checkOK(_ response: URLResponse) throws {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw ClientError.badResponse
         }
+    }
+
+    // MARK: - Retry
+
+    /// Run `operation`, retrying transient failures up to `maxAttempts` with a
+    /// short linear backoff. Non-transient errors (bad URL, HTTP 4xx) fail fast.
+    private func withRetry<T>(_ operation: () async throws -> T) async throws -> T {
+        var lastError: Error = ClientError.badResponse
+        for attempt in 1...maxAttempts {
+            do {
+                return try await operation()
+            } catch {
+                lastError = error
+                guard Self.isTransient(error), attempt < maxAttempts else { throw error }
+                try? await Task.sleep(for: baseRetryDelay * attempt)
+            }
+        }
+        throw lastError
+    }
+
+    /// Errors worth retrying: network-level failures and the device's
+    /// occasional empty/malformed 200 body. A bad URL or HTTP error status
+    /// won't fix itself, so those propagate immediately.
+    private static func isTransient(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        if case ClientError.decode = error { return true }
+        return false
     }
 }
 
