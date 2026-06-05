@@ -4,7 +4,8 @@ import SwiftUI
 @MainActor
 @Observable
 final class HUDModel {
-    var volume: Int = 0   // 0...100
+    var volume: Int = 0   // 0...cap
+    var cap: Int = 100    // user's max-volume cap; the bar fills relative to this
     var muted: Bool = false
     var name: String = "Speaker"
 }
@@ -20,7 +21,11 @@ struct HUDView: View {
     private static let cornerRadius: CGFloat = 18
 
     private var fraction: Double {
-        model.muted ? 0 : Double(model.volume) / 100.0
+        guard !model.muted else { return 0 }
+        // Fill relative to the cap, since the cap is the most the volume can
+        // reach — at the cap the bar reads full.
+        let denominator = Double(max(1, model.cap))
+        return min(1, max(0, Double(model.volume) / denominator))
     }
 
     private var lowSymbol: String {

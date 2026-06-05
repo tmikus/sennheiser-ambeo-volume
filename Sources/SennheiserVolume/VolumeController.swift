@@ -51,7 +51,7 @@ final class VolumeController {
         volume = newValue
         isMuted = false
         settings.lastUserVolume = newValue
-        hud?.show(volume: newValue, muted: false)
+        hud?.show(volume: newValue, muted: false, cap: settings.maxVolumeCap)
         debouncer.set(newValue)
     }
 
@@ -65,7 +65,7 @@ final class VolumeController {
     private func toggleMute() {
         let newMuted = !isMuted
         isMuted = newMuted
-        hud?.show(volume: volume, muted: newMuted)
+        hud?.show(volume: volume, muted: newMuted, cap: settings.maxVolumeCap)
         Task { await pushMute(newMuted) }
     }
 

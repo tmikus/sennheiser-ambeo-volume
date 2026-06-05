@@ -41,8 +41,9 @@ final class HUDController {
 
     /// Show (or refresh) the HUD with the given state, restarting the dismiss
     /// timer.
-    func show(volume: Int, muted: Bool) {
+    func show(volume: Int, muted: Bool, cap: Int) {
         model.volume = volume
+        model.cap = cap
         model.muted = muted
         if let name = nameProvider?() { model.name = name }
 
