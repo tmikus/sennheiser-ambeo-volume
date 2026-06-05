@@ -21,6 +21,9 @@ final class AppServices {
         started = true
 
         controller.hud = hud
+        hud.nameProvider = { [weak audioMonitor] in
+            audioMonitor?.outputName ?? "Speaker"
+        }
         keyTap.onAction = { [weak controller] action in
             controller?.handle(action)
         }

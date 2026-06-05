@@ -10,11 +10,14 @@ final class HUDController {
     private let panel: NSPanel
     private var dismissTask: Task<Void, Never>?
 
+    /// Supplies the current output device name shown on the HUD.
+    var nameProvider: (() -> String)?
+
     private let displayDuration: Duration = .milliseconds(1200)
 
     init() {
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 200, height: 200),
+            contentRect: NSRect(origin: .zero, size: HUDView.size),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: true
@@ -38,6 +41,7 @@ final class HUDController {
     func show(volume: Int, muted: Bool) {
         model.volume = volume
         model.muted = muted
+        if let name = nameProvider?() { model.name = name }
 
         positionPanel()
         panel.alphaValue = 1
@@ -53,13 +57,23 @@ final class HUDController {
     }
 
     private func positionPanel() {
-        guard let screen = NSScreen.main else { return }
-        let frame = screen.frame
+        guard let screen = activeScreen() else { return }
+        // visibleFrame excludes the menu bar, so its top edge sits just below it.
+        let area = screen.visibleFrame
         let size = panel.frame.size
-        let x = frame.midX - size.width / 2
-        // Bottom-center, matching the macOS HUD's vertical placement.
-        let y = frame.minY + frame.height * 0.12
+        let rightGap: CGFloat = 12
+        let topGap: CGFloat = 8
+        // Top-right, near the clock / Control Center, matching macOS Tahoe.
+        let x = area.maxX - size.width - rightGap
+        let y = area.maxY - size.height - topGap
         panel.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    /// The screen the user is currently looking at: the one containing the
+    /// mouse, falling back to the main screen.
+    private func activeScreen() -> NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
     }
 
     private func fadeOut() {

@@ -6,51 +6,75 @@ import SwiftUI
 final class HUDModel {
     var volume: Int = 0   // 0...100
     var muted: Bool = false
-    var cap: Int = 100
+    var name: String = "Speaker"
 }
 
-/// SwiftUI overlay mimicking the macOS volume HUD: a glassy rounded square with
-/// a speaker glyph and a level bar.
+/// SwiftUI overlay mimicking the macOS Tahoe volume HUD: a wide glassy card shown
+/// top-right near the clock, with the output device name on top and a slider
+/// flanked by low/high volume icons.
 struct HUDView: View {
     let model: HUDModel
+
+    /// Outer size of the card. The controller sizes the panel to match.
+    static let size = CGSize(width: 300, height: 74)
+    private static let cornerRadius: CGFloat = 18
 
     private var fraction: Double {
         model.muted ? 0 : Double(model.volume) / 100.0
     }
 
-    private var symbol: String {
-        if model.muted || model.volume == 0 { return "speaker.slash.fill" }
-        if model.volume < 33 { return "speaker.wave.1.fill" }
-        if model.volume < 66 { return "speaker.wave.2.fill" }
-        return "speaker.wave.3.fill"
+    private var lowSymbol: String {
+        model.muted ? "speaker.slash.fill" : "speaker.fill"
     }
 
     var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: symbol)
-                .font(.system(size: 56, weight: .regular))
-                .frame(height: 64)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(model.name)
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
-                .contentTransition(.symbolEffect(.replace))
+                .lineLimit(1)
+                .truncationMode(.tail)
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(.quaternary)
-                    Capsule()
-                        .fill(.primary)
-                        .frame(width: max(0, geo.size.width * fraction))
-                }
+            HStack(spacing: 10) {
+                Image(systemName: lowSymbol)
+                    .frame(width: 16, alignment: .leading)
+                    .contentTransition(.symbolEffect(.replace))
+                slider
+                Image(systemName: "speaker.wave.3.fill")
+                    .frame(width: 18, alignment: .trailing)
             }
-            .frame(height: 8)
-            .frame(width: 140)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.secondary)
         }
-        .padding(28)
-        .frame(width: 200, height: 200)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
+                .strokeBorder(.white.opacity(0.10), lineWidth: 0.5)
         )
+    }
+
+    private var slider: some View {
+        GeometryReader { geo in
+            let width = geo.size.width
+            let knobX = max(0, min(width, width * fraction))
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(.quaternary)
+                    .frame(height: 5)
+                Capsule()
+                    .fill(.primary)
+                    .frame(width: knobX, height: 5)
+                Circle()
+                    .fill(.white)
+                    .frame(width: 15, height: 15)
+                    .shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5)
+                    .offset(x: knobX - 7.5)
+            }
+            .frame(maxHeight: .infinity, alignment: .center)
+        }
+        .frame(height: 16)
     }
 }

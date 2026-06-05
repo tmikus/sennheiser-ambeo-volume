@@ -1,18 +1,21 @@
 # Build, bundle and sign the SennheiserVolume menu-bar app.
 #
 # Signing: TCC (Accessibility) keys the permission grant to the code-signing
-# identity. Use a STABLE identity so the grant survives rebuilds. Set SIGN_ID
-# to a self-signed code-signing certificate in your Keychain, e.g.:
-#   make app SIGN_ID="Ambeo Volume Local"
-# If SIGN_ID is empty it falls back to ad-hoc (-), which works but the
-# Accessibility grant must be re-approved after most rebuilds.
+# identity. Use a STABLE identity so the grant survives rebuilds. SIGN_ID
+# defaults to a self-signed code-signing certificate named "Ambeo Volume Local"
+# (create it via Keychain Access -> Certificate Assistant -> Create a
+# Certificate, type "Code Signing"). Override on the command line if needed:
+#   make app SIGN_ID="My Other Identity"
+# Pass an empty value to force ad-hoc signing, which works but the
+# Accessibility grant must be re-approved after most rebuilds:
+#   make app SIGN_ID=
 
 APP_NAME    := SennheiserVolume
 BUNDLE      := $(APP_NAME).app
 CONFIG      := release
 BIN         := .build/$(CONFIG)/$(APP_NAME)
 CONTENTS    := $(BUNDLE)/Contents
-SIGN_ID     ?=
+SIGN_ID     ?= Ambeo Volume Local
 
 .PHONY: all build app sign run clean install
 

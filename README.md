@@ -31,23 +31,33 @@ The soundbar API (plain HTTP GET, no auth):
 ## Build
 
 ```sh
-make app          # builds, bundles, ad-hoc signs SennheiserVolume.app
+make app          # builds, bundles, signs SennheiserVolume.app
 make install      # copies it to /Applications (stable path)
 ```
 
-### Recommended: stable signing identity
+### Signing identity (so Accessibility is remembered)
 
-macOS keys the **Accessibility** permission to the code-signing identity. With
-ad-hoc signing you must re-approve Accessibility after most rebuilds. Create a
-self-signed code-signing certificate once (Keychain Access → Certificate
-Assistant → *Create a Certificate…* → name e.g. `Ambeo Volume Local`, type
-*Code Signing*), then:
+macOS keys the **Accessibility** permission to the code-signing identity, so a
+stable identity means you only grant it once. `make` signs with a self-signed
+certificate named **`Ambeo Volume Local`** by default. Create it once:
+
+1. Keychain Access → menu **Certificate Assistant → Create a Certificate…**
+2. Name `Ambeo Volume Local`, Identity Type *Self Signed Root*, Certificate
+   Type *Code Signing* (tick "Let me override defaults" to set a long validity).
+3. The first `make app` will ask to use the key — click **Always Allow**.
+
+Override or disable signing if needed:
 
 ```sh
-make app SIGN_ID="Ambeo Volume Local"
+make app SIGN_ID="My Other Identity"   # use a different cert
+make app SIGN_ID=                      # ad-hoc (re-grant after most rebuilds)
 ```
 
-Now the Accessibility grant survives rebuilds.
+After switching identities once, clear any stale grant and re-approve:
+
+```sh
+tccutil reset Accessibility uk.mikus.SennheiserVolume
+```
 
 ## First run
 
