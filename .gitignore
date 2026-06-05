@@ -1,0 +1,10 @@
+# Swift / SwiftPM build artifacts
+.build/
+.swiftpm/
+Package.resolved
+
+# Assembled app bundle (produced by `make app`)
+SennheiserVolume.app/
+
+# macOS
+.DS_Store
