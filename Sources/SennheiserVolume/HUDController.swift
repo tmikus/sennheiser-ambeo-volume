@@ -16,6 +16,11 @@ final class HUDController {
     /// Supplies the current output device name shown on the HUD.
     var nameProvider: (() -> String)?
 
+    /// Supplies the menu-bar icon's frame in screen coordinates, so the HUD can
+    /// be centered under it like the system volume popup. Nil falls back to the
+    /// top-right of the active screen.
+    var anchorProvider: (() -> NSRect?)?
+
     private let displayDuration: Duration = .milliseconds(1200)
 
     init() {
@@ -71,16 +76,30 @@ final class HUDController {
     }
 
     private func positionPanel() {
-        guard let screen = activeScreen() else { return }
-        // visibleFrame excludes the menu bar, so its top edge sits just below it.
-        let area = screen.visibleFrame
         let size = panel.frame.size
-        let rightGap: CGFloat = 12
         let topGap: CGFloat = 8
-        // Top-right, near the clock / Control Center, matching macOS Tahoe.
-        let x = area.maxX - size.width - rightGap
+
+        // Preferred: centered just below the menu-bar icon, like the system HUD.
+        if let anchor = anchorProvider?(), let screen = screen(containing: anchor) {
+            let area = screen.visibleFrame
+            let centeredX = anchor.midX - size.width / 2
+            // Keep it on-screen if the icon sits near a screen edge.
+            let x = min(max(centeredX, area.minX + 8), area.maxX - size.width - 8)
+            let y = anchor.minY - topGap - size.height
+            panel.setFrameOrigin(NSPoint(x: x, y: y))
+            return
+        }
+
+        // Fallback: top-right of the active screen.
+        guard let screen = activeScreen() else { return }
+        let area = screen.visibleFrame
+        let x = area.maxX - size.width - 12
         let y = area.maxY - size.height - topGap
         panel.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    private func screen(containing rect: NSRect) -> NSScreen? {
+        NSScreen.screens.first { $0.frame.intersects(rect) } ?? NSScreen.main
     }
 
     /// The screen the user is currently looking at: the one containing the

@@ -98,6 +98,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         statusItem = item
+
+        // Let the HUD center itself under the menu-bar icon, like the system
+        // volume popup.
+        AppServices.shared.hud.anchorProvider = { [weak item] in
+            guard let button = item?.button, let window = button.window else { return nil }
+            return window.convertToScreen(button.convert(button.bounds, to: nil))
+        }
     }
 
     private func setupPopover() {

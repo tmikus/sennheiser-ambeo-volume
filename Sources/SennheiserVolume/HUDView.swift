@@ -54,11 +54,7 @@ struct HUDView: View {
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .leading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                .strokeBorder(.white.opacity(0.10), lineWidth: 0.5)
-        )
+        .hudBackground(cornerRadius: Self.cornerRadius)
     }
 
     private var slider: some View {
@@ -81,5 +77,21 @@ struct HUDView: View {
             .frame(maxHeight: .infinity, alignment: .center)
         }
         .frame(height: 16)
+    }
+}
+
+private extension View {
+    /// Liquid Glass background on macOS Tahoe (matching the system volume HUD),
+    /// falling back to a translucent material on older systems.
+    @ViewBuilder
+    func hudBackground(cornerRadius: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        if #available(macOS 26.0, *) {
+            self.glassEffect(.regular, in: shape)
+        } else {
+            self
+                .background(.regularMaterial, in: shape)
+                .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 0.5))
+        }
     }
 }
