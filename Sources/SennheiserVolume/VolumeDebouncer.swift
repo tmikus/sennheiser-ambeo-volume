@@ -13,6 +13,10 @@ final class VolumeDebouncer {
     private var inFlight = false
     private var debounceTask: Task<Void, Never>?
 
+    /// True when there is no queued or in-flight send, i.e. no user change is
+    /// racing. Background reconciliation checks this before overwriting state.
+    var isIdle: Bool { pending == nil && !inFlight }
+
     init(delay: Duration = .milliseconds(90), send: @escaping (Int) async -> Void) {
         self.delay = delay
         self.send = send

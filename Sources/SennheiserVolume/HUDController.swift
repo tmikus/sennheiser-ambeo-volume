@@ -85,7 +85,13 @@ final class HUDController {
             let centeredX = anchor.midX - size.width / 2
             // Keep it on-screen if the icon sits near a screen edge.
             let x = min(max(centeredX, area.minX + 8), area.maxX - size.width - 8)
-            let y = anchor.minY - topGap - size.height
+            // Position below the icon, but clamp to the visible frame so the HUD
+            // is never clipped off the top. In a full-screen app the menu bar
+            // (and its status item) slides up off the screen, so the anchor sits
+            // above the top edge and would otherwise push the HUD off-screen;
+            // visibleFrame then spans the whole display, landing it near the top.
+            let preferredY = anchor.minY - topGap - size.height
+            let y = min(max(preferredY, area.minY + 8), area.maxY - size.height - topGap)
             panel.setFrameOrigin(NSPoint(x: x, y: y))
             return
         }

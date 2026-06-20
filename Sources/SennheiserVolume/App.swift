@@ -28,12 +28,16 @@ final class AppServices {
             controller?.handle(action)
         }
 
-        // Only capture volume keys while the soundbar is the active output.
-        audioMonitor.onChange = { [weak keyTap] active in
+        // Only capture volume keys — and keep state reconciled with the device —
+        // while the soundbar is the active output.
+        audioMonitor.onChange = { [weak keyTap, weak controller] active in
             keyTap?.captureEnabled = active
+            controller?.setSoundbarActive(active)
         }
         audioMonitor.start()
-        keyTap.captureEnabled = audioMonitor.isSoundbarActive
+        let soundbarActive = audioMonitor.isSoundbarActive
+        keyTap.captureEnabled = soundbarActive
+        controller.setSoundbarActive(soundbarActive)
 
         if !keyTap.start() {
             // Not yet trusted — prompt; the watchdog/menu will start it once
@@ -43,7 +47,8 @@ final class AppServices {
         }
 
         wakeGuard.start()
-        Task { await controller.refreshFromDevice() }
+        // Initial device read is driven by setSoundbarActive above when the
+        // soundbar is the active output.
     }
 
     /// Poll for Accessibility trust after first launch and install the tap as

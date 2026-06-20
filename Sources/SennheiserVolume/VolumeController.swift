@@ -17,6 +17,12 @@ final class VolumeController {
     @ObservationIgnored private var debouncer: VolumeDebouncer!
     @ObservationIgnored var hud: HUDController?
 
+    /// Background task that keeps `volume` reconciled with the device while the
+    /// soundbar is the active output.
+    @ObservationIgnored private var syncTask: Task<Void, Never>?
+    /// How often to re-read the device's true volume in the background.
+    @ObservationIgnored private let syncInterval: Duration = .seconds(10)
+
     var maxVolumeCap: Int { settings.maxVolumeCap }
 
     init() {
@@ -31,6 +37,47 @@ final class VolumeController {
     func reloadHost() {
         client = AmbeoClient(host: settings.host)
         Task { await refreshFromDevice() }
+    }
+
+    // MARK: - Background sync
+
+    /// Start or stop background reconciliation. While the soundbar is the active
+    /// output we re-read its true volume periodically, so a relative key press
+    /// always adjusts from reality rather than a cache the device may have
+    /// drifted away from (it resets itself and can be changed from its own
+    /// remote). Without this, a single press could leap from the real volume
+    /// straight to the cap.
+    func setSoundbarActive(_ active: Bool) {
+        syncTask?.cancel()
+        syncTask = nil
+        guard active else { return }
+        syncTask = Task { [weak self] in
+            guard let self else { return }
+            // Reconcile immediately on becoming active, then keep polling.
+            await self.reconcileFromDevice()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: self.syncInterval)
+                guard !Task.isCancelled else { break }
+                await self.reconcileFromDevice()
+            }
+        }
+    }
+
+    /// Pull the device's current state into the optimistic cache, but only when
+    /// no user change is in flight — a key press always wins over a background
+    /// read, both before and after the network round-trip.
+    private func reconcileFromDevice() async {
+        guard debouncer.isIdle else { return }
+        do {
+            let v = try await client.getVolume()
+            let m = try await client.getMute()
+            guard debouncer.isIdle else { return }
+            volume = v
+            isMuted = m
+            isReachable = true
+        } catch {
+            isReachable = false
+        }
     }
 
     // MARK: - Key actions
