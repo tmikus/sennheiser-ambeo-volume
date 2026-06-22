@@ -163,10 +163,21 @@ final class MediaKeyTap {
             return nil
         }
 
-        MainActor.assumeIsolated {
-            self.onAction?(action)
+        // Hand the action off to the next main-loop tick rather than running it
+        // inline. The action drives a SwiftUI HUD render (panel positioning,
+        // animation, first-time hosting-view layout) that can occasionally take
+        // long enough to blow the event-tap timeout; when it does, the OS fires
+        // kCGEventTapDisabledByTimeout, disables the tap, and drops this very
+        // keypress — the symptom being a press that shows no HUD until you hit
+        // the key again. Returning from the callback immediately keeps the tap
+        // healthy and the press registered. Main-queue dispatch also preserves
+        // press order for rapid key-repeats.
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.onAction?(action)
+            }
         }
-        // Swallow the event.
+        // Swallow the event regardless of when the action runs.
         return nil
     }
 
