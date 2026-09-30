@@ -10,7 +10,9 @@ final class AppServices {
     let keyTap = MediaKeyTap()
     let hud = HUDController()
     let audioMonitor = AudioOutputMonitor()
-    private(set) lazy var wakeGuard = WakeGuard(controller: controller, keyTap: keyTap, audioMonitor: audioMonitor)
+    let hdmiAudioReset = HDMIAudioReset()
+    private(set) lazy var wakeGuard = WakeGuard(controller: controller, keyTap: keyTap, audioMonitor: audioMonitor,
+                                                hdmiAudioReset: hdmiAudioReset)
 
     private var started = false
 
@@ -46,6 +48,7 @@ final class AppServices {
             retryTapUntilTrusted()
         }
 
+        hdmiAudioReset.start()
         wakeGuard.start()
         // Initial device read is driven by setSoundbarActive above when the
         // soundbar is the active output.
@@ -117,7 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.animates = true
         let content = MenuContent(controller: AppServices.shared.controller,
                                   keyTap: AppServices.shared.keyTap,
-                                  audioMonitor: AppServices.shared.audioMonitor)
+                                  audioMonitor: AppServices.shared.audioMonitor,
+                                  hdmiAudioReset: AppServices.shared.hdmiAudioReset)
         let hosting = NSHostingController(rootView: content)
         hosting.sizingOptions = .preferredContentSize
         popover.contentViewController = hosting

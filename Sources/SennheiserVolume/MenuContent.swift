@@ -6,6 +6,7 @@ struct MenuContent: View {
     let controller: VolumeController
     let keyTap: MediaKeyTap
     let audioMonitor: AudioOutputMonitor
+    let hdmiAudioReset: HDMIAudioReset
 
     @State private var cap: Int = Settings.shared.maxVolumeCap
     @State private var host: String = Settings.shared.host
@@ -85,6 +86,13 @@ struct MenuContent: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
+            Button {
+                hdmiAudioReset.resetNow()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.borderless)
+            .help("Restart HDMI audio (if the soundbar is silent)")
         }
     }
 

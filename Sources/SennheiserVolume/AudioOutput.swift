@@ -72,7 +72,7 @@ final class AudioOutputMonitor {
 
     /// The soundbar reports as e.g. name "SB02M", manufacturer "SEN". Match
     /// generously so any Ambeo model / firmware naming still counts.
-    private static func looksLikeSoundbar(name: String, manufacturer: String) -> Bool {
+    static func looksLikeSoundbar(name: String, manufacturer: String) -> Bool {
         let n = name.uppercased()
         let m = manufacturer.uppercased()
         if m.contains("SENN") || m == "SEN" { return true }
@@ -97,7 +97,7 @@ final class AudioOutputMonitor {
         return deviceID
     }
 
-    private static func stringProperty(_ device: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {
+    static func stringProperty(_ device: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {
         var address = AudioObjectPropertyAddress(
             mSelector: selector,
             mScope: kAudioObjectPropertyScopeGlobal,

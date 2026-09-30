@@ -9,6 +9,13 @@ It also fixes the **wake-from-sleep full-volume blast**: every command is
 clamped to a configurable cap, and after the Mac wakes the app restores your last
 volume and re-checks several times to catch the delayed HDMI reset.
 
+And it works around the **silent-after-wake HDMI audio** bug in macOS 27: after
+wake or a re-plug the Mac plays into the soundbar but nothing comes out (and
+some players stall). Changing the device's sample rate restarts the HDMI audio
+stream, so whenever the soundbar (re)appears, on wake, and at launch, the app
+switches it to another rate and back once the HDMI link has settled. The ↻
+button next to the output name in the menu does the same on demand.
+
 ## How it works
 
 - A HID-level `CGEventTap` captures and **swallows** the three volume keys (so

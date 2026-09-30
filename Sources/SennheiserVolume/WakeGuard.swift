@@ -8,16 +8,19 @@ final class WakeGuard {
     private let controller: VolumeController
     private let keyTap: MediaKeyTap
     private let audioMonitor: AudioOutputMonitor
+    private let hdmiAudioReset: HDMIAudioReset
     private var observer: NSObjectProtocol?
 
     /// The reset is often delayed by the HDMI handshake settling, so we re-check
     /// several times after wake rather than once.
     private let recheckDelays: [Duration] = [.zero, .milliseconds(1500), .seconds(4), .seconds(8)]
 
-    init(controller: VolumeController, keyTap: MediaKeyTap, audioMonitor: AudioOutputMonitor) {
+    init(controller: VolumeController, keyTap: MediaKeyTap, audioMonitor: AudioOutputMonitor,
+         hdmiAudioReset: HDMIAudioReset) {
         self.controller = controller
         self.keyTap = keyTap
         self.audioMonitor = audioMonitor
+        self.hdmiAudioReset = hdmiAudioReset
     }
 
     func start() {
@@ -45,6 +48,9 @@ final class WakeGuard {
         // The output device may have changed across sleep; re-evaluate so the
         // capture gate is correct.
         audioMonitor.refresh()
+        // HDMI audio often comes back silent after wake; restart the stream
+        // even if the device didn't visibly reappear.
+        hdmiAudioReset.scheduleReset()
 
         Task { [weak self] in
             guard let self else { return }
